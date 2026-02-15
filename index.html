@@ -1,0 +1,1471 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>訪問計画デモ｜メンテナンス部門ルート提案（Demo1+Demo2）</title>
+
+  <!-- Leaflet (official CDN example) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <style>
+    :root{
+      --bg:#f6f8fb;
+      --panel:#ffffff;
+      --text:#0f172a;
+      --muted:#64748b;
+      --line:#e2e8f0;
+      --brand:#2563eb;
+      --brand2:#1d4ed8;
+      --ok:#16a34a;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --shadow: 0 8px 24px rgba(15,23,42,.08);
+      --shadow2: 0 10px 30px rgba(15,23,42,.10);
+      --radius: 16px;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(37,99,235,.10), transparent 55%),
+        radial-gradient(1000px 600px at 110% 10%, rgba(22,163,74,.08), transparent 55%),
+        var(--bg);
+    }
+
+    .wrap{ max-width:1200px; margin:0 auto; padding:18px 14px 110px; }
+    .topbar{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:12px; margin-bottom:14px;
+    }
+    .brand{ display:flex; align-items:center; gap:10px; }
+    .logo{
+      width:38px; height:38px; border-radius:12px;
+      background: linear-gradient(135deg, rgba(37,99,235,.95), rgba(29,78,216,.95));
+      box-shadow: var(--shadow);
+      position:relative;
+    }
+    .logo:after{
+      content:"";
+      position:absolute; inset:9px;
+      border-radius:10px;
+      background: rgba(255,255,255,.90);
+      clip-path: polygon(0 55%, 38% 55%, 38% 0, 62% 0, 62% 55%, 100% 55%, 50% 100%);
+      opacity:.95;
+    }
+    .titlebox h1{ font-size:16px; margin:0; line-height:1.2; }
+    .titlebox p{ margin:2px 0 0; font-size:12px; color:var(--muted); }
+
+    .pillrow{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+    .pill{
+      font-size:12px; color:var(--muted);
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.65);
+      padding:6px 10px; border-radius:999px;
+      backdrop-filter: blur(8px);
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:14px;
+      align-items:start;
+    }
+
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .panelheader{
+      padding:14px 14px 10px;
+      border-bottom:1px solid var(--line);
+      display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    }
+    .panelheader .h{ font-weight:700; font-size:14px; margin:0; }
+    .panelheader .sub{ margin:2px 0 0; font-size:12px; color:var(--muted); }
+    .panelbody{ padding:14px; }
+
+    .chat{
+      display:flex; flex-direction:column; gap:10px;
+      max-height: 420px;
+      overflow:auto;
+      padding-right:4px;
+    }
+    .msg{ display:flex; gap:10px; align-items:flex-start; }
+    .avatar{
+      width:30px; height:30px; border-radius:10px;
+      background: rgba(37,99,235,.12);
+      border:1px solid rgba(37,99,235,.20);
+      display:flex; align-items:center; justify-content:center;
+      font-weight:800; color:rgba(37,99,235,.85); font-size:12px;
+      flex: 0 0 auto;
+    }
+    .bubble{
+      padding:10px 12px;
+      border:1px solid var(--line);
+      border-radius: 14px;
+      background: #fbfdff;
+      box-shadow: 0 4px 12px rgba(15,23,42,.05);
+      width:fit-content;
+      max-width: 95%;
+    }
+    .bubble .meta{ font-size:11px; color:var(--muted); margin-bottom:4px; }
+    .bubble .text{ font-size:13px; line-height:1.5; white-space:pre-wrap; }
+    .me .avatar{ background: rgba(22,163,74,.10); border-color: rgba(22,163,74,.18); color: rgba(22,163,74,.85); }
+    .me{ justify-content:flex-end; }
+    .me .bubble{ background:#ffffff; border-color: rgba(22,163,74,.18); box-shadow: 0 4px 12px rgba(22,163,74,.06); margin-left:auto; }
+
+    .composer{
+      display:flex; gap:10px; align-items:center;
+      padding:12px 14px;
+      border-top:1px solid var(--line);
+      background: linear-gradient(0deg, rgba(246,248,251,1), rgba(246,248,251,.35));
+    }
+    .inputwrap{ flex:1; display:flex; flex-direction:column; gap:8px; min-width:0; }
+    .row{ display:flex; gap:8px; align-items:center; min-width:0; }
+    textarea{
+      width:100%;
+      min-height:44px;
+      max-height:140px;
+      resize:vertical;
+      padding:10px 12px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      outline:none;
+      background:#fff;
+      font-size:13px;
+      line-height:1.45;
+      box-shadow: inset 0 1px 0 rgba(15,23,42,.03);
+    }
+    textarea:focus{ border-color: rgba(37,99,235,.45); box-shadow: 0 0 0 4px rgba(37,99,235,.10); }
+
+    .btn{
+      border:1px solid var(--line);
+      background:#fff;
+      padding:10px 12px;
+      border-radius:14px;
+      font-weight:700;
+      font-size:13px;
+      cursor:pointer;
+      box-shadow: 0 4px 12px rgba(15,23,42,.06);
+      transition: transform .05s ease, box-shadow .15s ease, border-color .15s ease;
+      white-space:nowrap;
+      user-select:none;
+    }
+    .btn:hover{ border-color: rgba(15,23,42,.18); box-shadow: 0 8px 18px rgba(15,23,42,.08); }
+    .btn:active{ transform: translateY(1px); }
+    .btn.primary{
+      background: linear-gradient(135deg, rgba(37,99,235,1), rgba(29,78,216,1));
+      border-color: rgba(37,99,235,.6);
+      color:#fff;
+    }
+    .btn.primary:disabled{
+      background: linear-gradient(135deg, rgba(37,99,235,.35), rgba(29,78,216,.35));
+      border-color: rgba(37,99,235,.25);
+      cursor:not-allowed;
+      box-shadow:none;
+      opacity:.85;
+    }
+    .btn.ghost{ background: rgba(255,255,255,.65); backdrop-filter: blur(8px); }
+    .btn.small{ padding:8px 10px; font-size:12px; border-radius:12px; }
+
+    .hint{
+      font-size:12px; color:var(--muted);
+      display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    }
+    .kbd{
+      font-size:11px; color:var(--muted);
+      border:1px solid var(--line);
+      background:#fff;
+      padding:2px 8px;
+      border-radius:999px;
+    }
+
+    .examplebar{
+      display:flex; gap:8px; flex-wrap:nowrap;
+      overflow:auto; padding-bottom:2px;
+    }
+    .examplebar::-webkit-scrollbar{ height:8px; }
+    .examplebar::-webkit-scrollbar-thumb{ background: rgba(100,116,139,.25); border-radius:999px; }
+    .examplebar .btn{ flex:0 0 auto; }
+
+    .sticky{ position: sticky; top: 14px; }
+    .ctaBox{ display:flex; flex-direction:column; gap:10px; }
+    .cta{
+      display:flex; gap:10px; align-items:center;
+      padding:12px; border-radius:14px;
+      border:1px dashed rgba(37,99,235,.35);
+      background: rgba(37,99,235,.06);
+    }
+    .dot{
+      width:10px; height:10px; border-radius:999px;
+      background: rgba(100,116,139,.5);
+      box-shadow: 0 0 0 4px rgba(100,116,139,.12);
+      flex:0 0 auto;
+    }
+    .dot.on{
+      background: rgba(22,163,74,1);
+      box-shadow: 0 0 0 4px rgba(22,163,74,.18);
+    }
+    .ctatext .t{ font-weight:800; font-size:13px; margin:0; }
+    .ctatext .d{ margin:2px 0 0; color:var(--muted); font-size:12px; line-height:1.35; }
+
+    .summaryGrid{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    .card{
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:10px 12px;
+      background:#fff;
+      box-shadow: 0 4px 12px rgba(15,23,42,.05);
+    }
+    .card .k{ font-size:11px; color:var(--muted); margin-bottom:4px; }
+    .card .v{ font-size:13px; font-weight:800; line-height:1.35; }
+
+    .outputGrid{ display:grid; grid-template-columns: 1fr; gap:10px; }
+    .plan{
+      border:1px solid var(--line);
+      border-radius:16px;
+      overflow:hidden;
+      background:#fff;
+      box-shadow: var(--shadow);
+      position:relative;
+    }
+    .plan.recommended{
+      border-color: rgba(22,163,74,.55);
+      box-shadow: 0 14px 34px rgba(22,163,74,.18);
+    }
+    .badge{
+      position:absolute; top:12px; right:12px;
+      font-size:11px; font-weight:900;
+      padding:6px 10px; border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.85);
+      color: var(--muted);
+    }
+    .plan.recommended .badge{
+      border-color: rgba(22,163,74,.45);
+      color: rgba(22,163,74,.95);
+      background: rgba(22,163,74,.10);
+    }
+    .planHeader{
+      padding:12px 12px 10px;
+      border-bottom:1px solid var(--line);
+      display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    }
+    .planHeader .name{
+      font-weight:900;
+      font-size:14px;
+      margin:0;
+      display:flex; align-items:center; gap:8px;
+    }
+    .tag{
+      font-size:11px;
+      padding:3px 8px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:#fff;
+      color: var(--muted);
+      font-weight:800;
+    }
+    .planBody{ padding:12px; }
+    .kv{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:8px;
+      margin-bottom:10px;
+    }
+    .kv .mini{
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:8px 10px;
+      background:#fbfdff;
+    }
+    .kv .mini .k{ font-size:11px; color:var(--muted); margin-bottom:2px; }
+    .kv .mini .v{ font-size:13px; font-weight:900; }
+
+    details{
+      border-top:1px solid var(--line);
+      padding:10px 12px;
+      background: linear-gradient(0deg, rgba(246,248,251,.55), rgba(255,255,255,1));
+    }
+    summary{
+      cursor:pointer;
+      font-weight:900;
+      font-size:13px;
+      list-style:none;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    summary::-webkit-details-marker{ display:none; }
+    .summaryRight{ display:flex; gap:8px; align-items:center; }
+    .chev{
+      width:10px; height:10px;
+      border-right:2px solid rgba(100,116,139,.9);
+      border-bottom:2px solid rgba(100,116,139,.9);
+      transform: rotate(45deg);
+      transition: transform .15s ease;
+    }
+    details[open] .chev{ transform: rotate(225deg); }
+
+    .bullets{
+      margin:10px 0 0;
+      padding-left: 18px;
+      color: rgba(15,23,42,.92);
+      font-size:13px;
+      line-height:1.55;
+    }
+    .bullets li{ margin:4px 0; }
+    .copyRow{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+
+    .toast{
+      position: fixed;
+      left: 50%;
+      bottom: 98px;
+      transform: translateX(-50%);
+      background: rgba(15,23,42,.92);
+      color:#fff;
+      padding:10px 12px;
+      border-radius: 999px;
+      font-size:12px;
+      box-shadow: var(--shadow2);
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .18s ease, transform .18s ease;
+      z-index:999;
+    }
+    .toast.show{
+      opacity:1;
+      transform: translateX(-50%) translateY(-2px);
+    }
+
+    /* Demo2 Map */
+    .mapWrap{
+      display:flex; flex-direction:column; gap:10px;
+    }
+    .mapTopRow{
+      display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    }
+    .mapBtns{ display:flex; gap:8px; flex-wrap:wrap; }
+    .mapNote{
+      font-size:12px; color:var(--muted); line-height:1.35;
+    }
+    #map{
+      width:100%;
+      height: 360px;
+      border:1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(15,23,42,.05);
+      overflow:hidden;
+      background: #eef2ff;
+    }
+    .legend{
+      display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+      font-size:12px; color:var(--muted);
+    }
+    .lgItem{ display:flex; gap:6px; align-items:center; }
+    .swatch{
+      width:10px; height:10px; border-radius:999px;
+      background: rgba(100,116,139,.55);
+      box-shadow: 0 0 0 4px rgba(100,116,139,.12);
+    }
+    .swatch.rec{ background: rgba(22,163,74,1); box-shadow: 0 0 0 4px rgba(22,163,74,.18); }
+    .swatch.route{ width:14px; height:4px; border-radius:999px; box-shadow:none; background: rgba(37,99,235,.9); }
+
+    /* Leaflet custom marker (numbered) */
+    .numPin{
+      width:28px; height:28px;
+      border-radius: 999px;
+      background: rgba(37,99,235,.95);
+      border: 2px solid rgba(255,255,255,.95);
+      display:flex; align-items:center; justify-content:center;
+      color:#fff;
+      font-weight:900;
+      font-size:12px;
+      box-shadow: 0 10px 18px rgba(15,23,42,.18);
+    }
+    .numPin.first{ background: rgba(22,163,74,.95); }
+
+    /* Footer */
+    .footer{
+      position: fixed;
+      left: 0; right:0; bottom:0;
+      background: rgba(255,255,255,.85);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--line);
+      padding: 10px 12px;
+      z-index: 99;
+    }
+    .footerInner{
+      max-width: 1200px;
+      margin:0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .footerInner .left{
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+      min-width: 220px;
+    }
+    .footerInner .left .big{ font-size:13px; font-weight:900; }
+    .footerInner .left .small{ font-size:12px; color: var(--muted); }
+    .footerInner .right{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+      align-items:center;
+    }
+
+    @media (max-width: 980px){
+      .grid{ grid-template-columns: 1fr; }
+      .sticky{ position: static; }
+      .chat{ max-height: 360px; }
+    }
+    @media (max-width: 560px){
+      .wrap{ padding-bottom: 128px; }
+      .kv{ grid-template-columns: 1fr; }
+      .panelheader{ padding:12px; }
+      .panelbody{ padding:12px; }
+      .composer{ padding:10px 12px; }
+      #map{ height: 320px; }
+      .footerInner{ flex-direction:column; align-items:stretch; }
+      .footerInner .right{ width:100%; justify-content:space-between; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div class="titlebox">
+          <h1>訪問計画デモ（メンテナンス部門）</h1>
+          <p>Demo1：対話で条件収集 → Demo2：地図でルート可視化（松/竹/梅＋おすすめ）</p>
+        </div>
+      </div>
+      <div class="pillrow" aria-label="デモの状態">
+        <div class="pill">静的HTMLのみ</div>
+        <div class="pill">Leaflet + OSM</div>
+        <div class="pill">APIキー不要</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Left: chat + output -->
+      <div class="panel">
+        <div class="panelheader">
+          <div>
+            <div class="h">対話で条件を集める（Demo1）</div>
+            <div class="sub">質問に答えるだけで、訪問計画案が出ます</div>
+          </div>
+          <button class="btn ghost small" id="btnReset" title="入力と表示をリセット">リセット</button>
+        </div>
+
+        <div class="panelbody">
+          <div class="chat" id="chat" aria-live="polite" aria-label="チャットログ"></div>
+
+          <!-- Summary -->
+          <div style="margin-top:12px;">
+            <div class="panelheader" style="border:0; padding:0 0 10px;">
+              <div>
+                <div class="h">サマリー</div>
+                <div class="sub">2列カードで表示</div>
+              </div>
+            </div>
+            <div class="summaryGrid" id="summaryGrid"></div>
+          </div>
+
+          <!-- Output -->
+          <div style="margin-top:12px;">
+            <div class="panelheader" style="border:0; padding:0 0 10px;">
+              <div>
+                <div class="h">出力（松 / 竹 / 梅）</div>
+                <div class="sub">3カード＋折りたたみ詳細（地図は右で可視化）</div>
+              </div>
+            </div>
+            <div class="outputGrid" id="outputGrid"></div>
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <div class="composer" role="region" aria-label="入力">
+          <div class="inputwrap">
+            <div class="examplebar" aria-label="入力例">
+              <button class="btn small" data-ex="担当：山田（整備1）">担当の例</button>
+              <button class="btn small" data-ex="拠点：横浜">拠点の例</button>
+              <button class="btn small" data-ex="今日の件数：8件">件数の例</button>
+              <button class="btn small" data-ex="優先：緊急対応優先">優先の例</button>
+              <button class="btn small" data-ex="制約：残業なし、移動距離最小">制約の例</button>
+            </div>
+            <div class="row">
+              <textarea id="input" placeholder="ここに入力（または音声で入力）"></textarea>
+            </div>
+            <div class="hint">
+              <span class="kbd">Enter</span>で送信（改行は<span class="kbd">Shift + Enter</span>）
+              <span id="speechHint" class="kbd" style="display:none;"></span>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button class="btn" id="btnMic" title="音声入力（対応ブラウザのみ）">🎙️ 音声</button>
+            <button class="btn primary" id="btnSend" title="送信">送信</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: sticky CTA + Demo2 Map -->
+      <div class="sticky">
+        <!-- Actions -->
+        <div class="panel">
+          <div class="panelheader">
+            <div>
+              <div class="h">出力アクション</div>
+              <div class="sub">条件が揃うと点灯して押せます</div>
+            </div>
+          </div>
+          <div class="panelbody">
+            <div class="ctaBox">
+              <div class="cta">
+                <div class="dot" id="readyDot" aria-hidden="true"></div>
+                <div class="ctatext">
+                  <p class="t">出力準備</p>
+                  <p class="d" id="readyText">まだ条件が揃っていません</p>
+                </div>
+              </div>
+
+              <button class="btn primary" id="btnGenerateRight" disabled>出力する（松/竹/梅）</button>
+
+              <div class="card" style="margin-top:6px;">
+                <div class="k">Demo2（地図）の見どころ</div>
+                <div class="v" style="font-weight:800;">
+                  ルート順を番号ピンで表示し、松/竹/梅をワンタップで切替できます。
+                </div>
+              </div>
+
+              <button class="btn" id="btnFillAll">デモ用に自動入力（1クリック）</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Map -->
+        <div class="panel" style="margin-top:14px;">
+          <div class="panelheader">
+            <div>
+              <div class="h">地図で可視化（Demo2）</div>
+              <div class="sub">おすすめ案を自動で表示。松/竹/梅の切替も可能</div>
+            </div>
+          </div>
+          <div class="panelbody">
+            <div class="mapWrap">
+              <div class="mapTopRow">
+                <div class="mapNote" id="mapStatus">
+                  まだ出力がありません。先に「出力する」を押してください。
+                </div>
+                <div class="mapBtns">
+                  <button class="btn small" id="btnShowRec" disabled>おすすめ</button>
+                  <button class="btn small" id="btnShowMatsu" disabled>松</button>
+                  <button class="btn small" id="btnShowTake" disabled>竹</button>
+                  <button class="btn small" id="btnShowUme" disabled>梅</button>
+                </div>
+              </div>
+
+              <div class="legend">
+                <div class="lgItem"><span class="swatch rec"></span>先頭（1件目）</div>
+                <div class="lgItem"><span class="swatch"></span>2件目以降</div>
+                <div class="lgItem"><span class="swatch route"></span>ルート線</div>
+              </div>
+
+              <div id="map" aria-label="地図"></div>
+
+              <div class="mapNote">
+                タイル: © OpenStreetMap contributors（デモ用途）。本番・高トラフィックはタイル提供者の利用条件に従ってください。
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer" role="contentinfo">
+    <div class="footerInner">
+      <div class="left">
+        <div class="big" id="footerTitle">未出力</div>
+        <div class="small" id="footerSub">条件が揃うと「出力する」が有効になります</div>
+      </div>
+      <div class="right">
+        <button class="btn" id="btnCopyRec" disabled>おすすめをコピー</button>
+        <button class="btn primary" id="btnGenerateFooter" disabled>出力する（松/竹/梅）</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // -----------------------------
+    // State
+    // -----------------------------
+    const state = {
+      step: 0,
+      answers: { person:"", base:"", count:"", priority:"", constraints: [] },
+      generated: false,
+      recommendedKey: null,
+      recommendedText: "",
+      lastPlans: null,
+      mapReady: false
+    };
+
+    const STEPS = [
+      { key:"person", q:"まず、今日の担当者は誰ですか？（例：山田／佐藤）", normalize:(t)=> t.trim() },
+      { key:"base", q:"次に、出発拠点はどこですか？（例：横浜拠点／品川）", normalize:(t)=> t.trim() },
+      { key:"count", q:"今日の訪問件数は何件ですか？（例：8）", normalize:(t)=> { const m=t.replace(/[^\d]/g,''); return m?m:t.trim(); } },
+      { key:"priority", q:"優先方針はどれですか？（例：緊急対応優先／クレーム優先／定期点検優先／移動効率優先）", normalize:(t)=> t.trim() },
+      { key:"constraints", q:"制約があれば教えてください（複数OK）。例：残業なし／指定時間あり／部品受取が必要／移動距離最小", normalize:(t)=> splitConstraints(t) }
+    ];
+
+    // -----------------------------
+    // Dummy jobs (with lat/lng for Demo2 map)
+    // -----------------------------
+    // NOTE: lat/lng are dummy but plausible around Kanagawa/Tokyo for demo
+    const DUMMY_JOBS = [
+      { id:"A-102", name:"設備点検（定期）", area:"みなとみらい", urgency:1, claim:0, durationMin:45, distKm:4.2,  lat:35.4584, lng:139.6326, timeWindow:null },
+      { id:"B-221", name:"空調不具合（軽微）", area:"関内",       urgency:2, claim:0, durationMin:50, distKm:6.5,  lat:35.4437, lng:139.6365, timeWindow:null },
+      { id:"C-330", name:"給排水トラブル（緊急）", area:"川崎", urgency:5, claim:1, durationMin:70, distKm:18.0, lat:35.5308, lng:139.7036, timeWindow:{ from:"13:00", to:"15:00" } },
+      { id:"D-415", name:"クレーム対応（再訪）", area:"鶴見",   urgency:4, claim:1, durationMin:60, distKm:12.5, lat:35.5087, lng:139.6772, timeWindow:null },
+      { id:"E-098", name:"フィルター交換（定期）", area:"新横浜", urgency:1, claim:0, durationMin:40, distKm:9.0,  lat:35.5075, lng:139.6173, timeWindow:null },
+      { id:"F-777", name:"異音調査（要見立て）", area:"戸塚",   urgency:3, claim:0, durationMin:55, distKm:14.0, lat:35.4005, lng:139.5347, timeWindow:null },
+      { id:"G-512", name:"設備復旧（緊急）", area:"大井町",     urgency:5, claim:0, durationMin:80, distKm:25.0, lat:35.6045, lng:139.7346, timeWindow:{ from:"10:30", to:"12:00" } },
+      { id:"H-204", name:"定期点検（短時間）", area:"桜木町",   urgency:1, claim:0, durationMin:30, distKm:3.2,  lat:35.4502, lng:139.6317, timeWindow:null },
+      { id:"I-601", name:"クレーム一次対応", area:"蒲田",       urgency:4, claim:1, durationMin:55, distKm:22.0, lat:35.5612, lng:139.7161, timeWindow:null },
+      { id:"J-319", name:"部品受取→訪問", area:"センター倉庫", urgency:2, claim:0, durationMin:35, distKm:5.0,  lat:35.4654, lng:139.6204, timeWindow:{ from:"09:30", to:"10:30" } },
+    ];
+
+    // -----------------------------
+    // DOM
+    // -----------------------------
+    const chat = document.getElementById("chat");
+    const input = document.getElementById("input");
+    const btnSend = document.getElementById("btnSend");
+    const btnReset = document.getElementById("btnReset");
+    const summaryGrid = document.getElementById("summaryGrid");
+    const outputGrid = document.getElementById("outputGrid");
+
+    const readyDot = document.getElementById("readyDot");
+    const readyText = document.getElementById("readyText");
+    const btnGenerateRight = document.getElementById("btnGenerateRight");
+    const btnGenerateFooter = document.getElementById("btnGenerateFooter");
+    const btnFillAll = document.getElementById("btnFillAll");
+    const btnCopyRec = document.getElementById("btnCopyRec");
+
+    const footerTitle = document.getElementById("footerTitle");
+    const footerSub = document.getElementById("footerSub");
+
+    const toast = document.getElementById("toast");
+
+    // Speech
+    const btnMic = document.getElementById("btnMic");
+    const speechHint = document.getElementById("speechHint");
+    let recognition = null;
+    let isListening = false;
+
+    // Map controls
+    const mapStatus = document.getElementById("mapStatus");
+    const btnShowRec = document.getElementById("btnShowRec");
+    const btnShowMatsu = document.getElementById("btnShowMatsu");
+    const btnShowTake = document.getElementById("btnShowTake");
+    const btnShowUme = document.getElementById("btnShowUme");
+
+    // -----------------------------
+    // Map (Leaflet)
+    // -----------------------------
+    let map = null;
+    let tileLayer = null;
+    let markerLayer = null;
+    let routeLayer = null;
+
+    function initMapOnce(){
+      if(state.mapReady) return;
+      if(!window.L) return;
+
+      map = L.map('map', { zoomControl: true, scrollWheelZoom: false });
+      // Default view: Yokohama-ish
+      map.setView([35.45, 139.63], 11);
+
+      // OSM Standard tiles (demo/development). Follow tile usage policy + attribution.
+      tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+
+      markerLayer = L.layerGroup().addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+
+      state.mapReady = true;
+
+      // Fix sizing when panel becomes visible / on layout changes
+      setTimeout(()=> map.invalidateSize(), 250);
+      window.addEventListener("resize", ()=> {
+        if(map) map.invalidateSize();
+      });
+    }
+
+    function clearMap(){
+      if(!state.mapReady) return;
+      markerLayer.clearLayers();
+      routeLayer.clearLayers();
+    }
+
+    function renderMapForPlan(plan){
+      initMapOnce();
+      clearMap();
+
+      if(!plan || !plan.ordered || plan.ordered.length === 0){
+        mapStatus.textContent = "地図に表示するデータがありません。";
+        return;
+      }
+
+      mapStatus.textContent = `表示中：${plan.key}案（先頭：${plan.ordered[0].id}）`;
+
+      const latlngs = [];
+
+      plan.ordered.forEach((job, idx)=>{
+        if(typeof job.lat !== "number" || typeof job.lng !== "number") return;
+
+        const ll = [job.lat, job.lng];
+        latlngs.push(ll);
+
+        const isFirst = idx === 0;
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="numPin ${isFirst ? "first" : ""}">${idx+1}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const flags = [
+          job.claim ? "クレーム" : null,
+          job.urgency >= 4 ? "緊急度高" : null,
+          job.timeWindow ? `時間枠 ${job.timeWindow.from}-${job.timeWindow.to}` : null
+        ].filter(Boolean);
+
+        const popupHtml =
+          `<div style="font-weight:900; margin-bottom:4px;">${escapeHtml(job.id)} ${escapeHtml(job.name)}</div>
+           <div style="color:#64748b; font-size:12px; line-height:1.35;">
+             エリア：${escapeHtml(job.area)}<br/>
+             目安作業：${escapeHtml(job.durationMin)}分 / 距離：${escapeHtml(job.distKm)}km<br/>
+             ${flags.length ? "フラグ：" + escapeHtml(flags.join(" / ")) : ""}
+           </div>`;
+
+        L.marker(ll, { icon }).bindPopup(popupHtml).addTo(markerLayer);
+      });
+
+      // Route polyline
+      if(latlngs.length >= 2){
+        const poly = L.polyline(latlngs, {
+          weight: 5,
+          opacity: 0.9
+        }).addTo(routeLayer);
+        // Fit bounds with padding
+        map.fitBounds(poly.getBounds(), { padding: [22, 22] });
+      }else{
+        map.setView(latlngs[0], 14);
+      }
+    }
+
+    function enableMapButtons(enabled){
+      btnShowRec.disabled = !enabled;
+      btnShowMatsu.disabled = !enabled;
+      btnShowTake.disabled = !enabled;
+      btnShowUme.disabled = !enabled;
+    }
+
+    // -----------------------------
+    // Helpers
+    // -----------------------------
+    function nowTime(){
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2,"0");
+      const mm = String(d.getMinutes()).padStart(2,"0");
+      return `${hh}:${mm}`;
+    }
+
+    function addMsg(role, text){
+      const msg = document.createElement("div");
+      msg.className = "msg" + (role === "me" ? " me" : "");
+      const av = document.createElement("div");
+      av.className = "avatar";
+      av.textContent = role === "me" ? "YOU" : "AI";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = role === "me" ? `あなた  ${nowTime()}` : `アシスタント  ${nowTime()}`;
+      const body = document.createElement("div");
+      body.className = "text";
+      body.textContent = text;
+      bubble.appendChild(meta);
+      bubble.appendChild(body);
+      msg.appendChild(av);
+      msg.appendChild(bubble);
+      chat.appendChild(msg);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function showToast(text){
+      toast.textContent = text;
+      toast.classList.add("show");
+      setTimeout(()=> toast.classList.remove("show"), 1200);
+    }
+
+    function splitConstraints(text){
+      const raw = text
+        .replace(/[\n]/g, "、")
+        .replace(/[，,]/g, "、")
+        .split("、")
+        .map(s=> s.trim())
+        .filter(Boolean);
+
+      const cleaned = raw.map(s => s.replace(/^制約[:：]\s*/,"").trim()).filter(Boolean);
+      return [...new Set(cleaned)];
+    }
+
+    function isReady(){
+      const a = state.answers;
+      return Boolean(a.person && a.base && a.count && a.priority && Array.isArray(a.constraints));
+    }
+
+    function updateReadyUI(){
+      const ready = isReady();
+      readyDot.classList.toggle("on", ready);
+      btnGenerateRight.disabled = !ready;
+      btnGenerateFooter.disabled = !ready;
+
+      if(ready){
+        readyText.textContent = "OK：条件が揃いました。出力できます。";
+        footerTitle.textContent = "出力準備OK";
+        footerSub.textContent = "右または下の「出力する」で松/竹/梅を出力できます";
+      }else{
+        const missing = missingKeys();
+        readyText.textContent = `未入力：${missing.join(" / ")}`;
+        footerTitle.textContent = "未出力";
+        footerSub.textContent = "条件が揃うと「出力する」が有効になります";
+      }
+    }
+
+    function missingKeys(){
+      const a = state.answers;
+      const miss = [];
+      if(!a.person) miss.push("担当者");
+      if(!a.base) miss.push("拠点");
+      if(!a.count) miss.push("件数");
+      if(!a.priority) miss.push("優先");
+      if(!Array.isArray(a.constraints)) miss.push("制約");
+      return miss;
+    }
+
+    function renderSummary(){
+      const a = state.answers;
+      const items = [
+        { k:"担当者", v: a.person || "—" },
+        { k:"拠点", v: a.base || "—" },
+        { k:"件数", v: a.count || "—" },
+        { k:"優先", v: a.priority || "—" },
+        { k:"制約", v: (a.constraints && a.constraints.length) ? a.constraints.join(" / ") : "—" },
+        { k:"おすすめ", v: state.recommendedKey ? `【${state.recommendedKey}】` : "—" },
+      ];
+      summaryGrid.innerHTML = "";
+      items.forEach(it=>{
+        const c = document.createElement("div");
+        c.className = "card";
+        c.innerHTML = `<div class="k">${escapeHtml(it.k)}</div><div class="v">${escapeHtml(it.v)}</div>`;
+        summaryGrid.appendChild(c);
+      });
+    }
+
+    function escapeHtml(s){
+      return String(s)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    // -----------------------------
+    // Conversation flow
+    // -----------------------------
+    function start(){
+      chat.innerHTML = "";
+      state.step = 0;
+      state.generated = false;
+      state.recommendedKey = null;
+      state.recommendedText = "";
+      state.lastPlans = null;
+      state.answers = { person:"", base:"", count:"", priority:"", constraints: [] };
+      outputGrid.innerHTML = "";
+      renderSummary();
+      updateReadyUI();
+
+      enableMapButtons(false);
+      mapStatus.textContent = "まだ出力がありません。先に「出力する」を押してください。";
+      if(state.mapReady) clearMap();
+
+      addMsg("ai", "訪問計画デモです。対話で条件を集めて、ルート案（松/竹/梅）とおすすめを出します。右側では地図で可視化できます。");
+      askCurrent();
+    }
+
+    function askCurrent(){
+      const s = STEPS[state.step];
+      if(!s) return;
+      addMsg("ai", s.q);
+    }
+
+    function acceptUserText(text){
+      const trimmed = text.trim();
+      if(!trimmed) return;
+
+      addMsg("me", trimmed);
+
+      const s = STEPS[state.step];
+      if(!s){
+        addMsg("ai", "条件は揃っています。必要なら「制約の追加」や「優先の変更」もできます。");
+        return;
+      }
+
+      if(s.key === "constraints"){
+        const list = s.normalize(trimmed);
+        const merged = [...new Set([...(state.answers.constraints||[]), ...list])];
+        state.answers.constraints = merged;
+        addMsg("ai", `制約を受け取りました：${merged.length ? merged.join(" / ") : "（なし）"}`);
+      }else{
+        state.answers[s.key] = s.normalize(trimmed);
+      }
+
+      state.step = Math.min(state.step + 1, STEPS.length);
+      state.generated = false;
+      state.recommendedKey = null;
+      state.recommendedText = "";
+      state.lastPlans = null;
+      outputGrid.innerHTML = "";
+      enableMapButtons(false);
+      mapStatus.textContent = "まだ出力がありません。先に「出力する」を押してください。";
+      if(state.mapReady) clearMap();
+
+      renderSummary();
+      updateReadyUI();
+
+      if(state.step < STEPS.length){
+        askCurrent();
+      }else{
+        addMsg("ai", "OK。条件が揃いました。右（または下）の「出力する」を押すと、松/竹/梅の3案とおすすめを提示します。地図にも表示します。");
+      }
+    }
+
+    // -----------------------------
+    // Recommendation logic
+    // -----------------------------
+    function normalizeText(s){ return (s||"").toLowerCase(); }
+
+    function pickRecommended(plans, answers){
+      const p = normalizeText(answers.priority);
+      const c = (answers.constraints||[]).map(normalizeText);
+      const has = (kw)=> c.some(x=> x.includes(kw));
+      const pr = (kw)=> p.includes(kw);
+
+      let key = "竹";
+      if(pr("緊急") || pr("至急") || pr("障害") || pr("復旧") || has("緊急") || has("当日") || has("即日")) key = "松";
+      if(pr("クレーム") || has("クレーム") || has("再訪")) key = "松";
+      if(pr("移動") || pr("効率") || has("移動距離") || has("移動最小") || has("渋滞回避")) key = "梅";
+      if(has("残業なし") || has("残業ゼロ") || has("定時") || has("時間厳守") || has("指定時間") || has("時間枠")) key = "梅";
+      if(pr("定期") || pr("点検") || has("定期")){
+        if(key !== "松") key = "竹";
+      }
+
+      const isExplicitUrgent = (pr("緊急") || pr("クレーム") || has("緊急") || has("当日") || has("クレーム"));
+      if(!isExplicitUrgent && (answers.constraints||[]).length >= 2){
+        if(key === "松") key = "竹";
+      }
+
+      const recPlan = plans.find(x=> x.key === key) || plans[1];
+      const rationale = buildRationale(key, answers);
+
+      return { key, text: `おすすめ：${key}案（理由：${rationale}）`, plan: recPlan };
+    }
+
+    function buildRationale(key, answers){
+      const p = answers.priority || "—";
+      const c = (answers.constraints||[]);
+      const cText = c.length ? c.join(" / ") : "制約少なめ";
+
+      if(key === "松") return `「${p}」寄りで、緊急・クレーム対応の遅れリスクを先に潰すため（制約：${cText}）`;
+      if(key === "梅") return `「${p}」と制約（${cText}）を優先し、移動/時間のブレを最小化するため`;
+      return `優先（${p}）と制約（${cText}）のバランスが良く、現実運用で破綻しにくいため`;
+    }
+
+    // -----------------------------
+    // Plan generation
+    // -----------------------------
+    function generatePlans(){
+      if(!isReady()){
+        addMsg("ai", "まだ条件が足りません。上から順に回答してください。");
+        return;
+      }
+
+      const answers = structuredAnswers();
+      const jobs = sliceJobsByCount(Number(answers.count));
+
+      const plans = [
+        makePlan("松", "緊急・クレーム最優先", jobs, answers, { wUrg: 1.0, wClaim: 0.9, wDist: 0.2, wTimeWindow: 0.6 }),
+        makePlan("竹", "バランス（優先×効率）", jobs, answers, { wUrg: 0.7, wClaim: 0.6, wDist: 0.6, wTimeWindow: 0.7 }),
+        makePlan("梅", "移動・時間制約優先", jobs, answers, { wUrg: 0.4, wClaim: 0.3, wDist: 1.0, wTimeWindow: 1.0 }),
+      ];
+
+      const rec = pickRecommended(plans, answers);
+      state.recommendedKey = rec.key;
+      state.recommendedText = rec.text;
+      state.lastPlans = plans;
+
+      renderSummary();
+      renderPlans(plans, rec.key);
+
+      state.generated = true;
+      btnCopyRec.disabled = false;
+
+      // Demo2: map render
+      enableMapButtons(true);
+      mapStatus.textContent = "地図を更新しました。おすすめ / 松 / 竹 / 梅 を切り替えられます。";
+      // show recommended by default
+      renderMapForPlan(rec.plan);
+      btnShowRec.disabled = false;
+
+      addMsg("ai", `${rec.text}\n\n3案を出力しました。右側の地図におすすめ案を表示しました（ボタンで切替できます）。`);
+      footerTitle.textContent = `おすすめ：${rec.key}案`;
+      footerSub.textContent = "「おすすめをコピー」で提案資料へ貼り付けできます";
+
+      // Ensure map layout correct after DOM updates
+      setTimeout(()=> { if(map) map.invalidateSize(); }, 250);
+    }
+
+    function structuredAnswers(){
+      const a = state.answers;
+      return {
+        person: stripLabel(a.person, ["担当","担当者"]),
+        base: stripLabel(a.base, ["拠点","出発","出発拠点"]),
+        count: stripLabel(a.count, ["件数","今日の件数"]).replace(/[^\d]/g,"") || a.count,
+        priority: stripLabel(a.priority, ["優先","方針","優先方針"]),
+        constraints: (a.constraints||[]).map(x=> stripLabel(x, ["制約"]))
+      };
+    }
+
+    function stripLabel(text, labels){
+      let t = String(text||"").trim();
+      labels.forEach(lb=>{
+        const re = new RegExp("^" + lb + "\\s*[:：]\\s*");
+        t = t.replace(re, "");
+      });
+      return t.trim();
+    }
+
+    function sliceJobsByCount(n){
+      const k = (Number.isFinite(n) && n > 0) ? Math.min(n, DUMMY_JOBS.length) : 6;
+      return DUMMY_JOBS.slice(0, k);
+    }
+
+    function scoreJob(job, weights){
+      const urg = job.urgency / 5;
+      const clm = job.claim ? 1 : 0;
+      const dist = Math.min(job.distKm / 25, 1);
+      const tw  = job.timeWindow ? 1 : 0;
+      return (weights.wUrg * urg) + (weights.wClaim * clm) + (weights.wTimeWindow * tw) - (weights.wDist * dist);
+    }
+
+    function makePlan(key, tagline, jobs, answers, weights){
+      const ordered = [...jobs]
+        .map(j => ({...j, _score: scoreJob(j, weights)}))
+        .sort((a,b)=> b._score - a._score);
+
+      const top = ordered[0];
+      const totalDist = ordered.reduce((s,x)=> s + x.distKm, 0);
+      const moveMin = estimateMoveMin(totalDist, answers);
+      const totalMin = ordered.reduce((s,x)=> s + x.durationMin, 0) + moveMin;
+      const head = `${top.id} ${top.name}（${top.area}）`;
+
+      const bulletList = buildBullets(ordered, key, answers, totalDist, moveMin, totalMin);
+      const copyText = buildCopyText(ordered, key, answers, totalDist, moveMin, totalMin, tagline);
+
+      return {
+        key, tagline, head,
+        totalDistKm: round1(totalDist),
+        moveMin,
+        workMin: ordered.reduce((s,x)=> s + x.durationMin, 0),
+        totalMin,
+        ordered,
+        bulletList,
+        copyText
+      };
+    }
+
+    function estimateMoveMin(totalDistKm, answers){
+      const c = (answers.constraints||[]).map(s=> s.toLowerCase());
+      let kmPerMin = 0.45; // ~27km/h
+      if(c.some(x=> x.includes("渋滞"))) kmPerMin = 0.40;
+      if(c.some(x=> x.includes("高速"))) kmPerMin = 0.55;
+      const move = Math.round(totalDistKm / kmPerMin);
+      return clamp(move, 15, 180);
+    }
+
+    function buildBullets(ordered, key, answers, totalDist, moveMin, totalMin){
+      const K = Math.min(ordered.length, 5);
+      const list = ordered.slice(0, K).map((j,i)=>{
+        const tw = j.timeWindow ? `（時間枠 ${j.timeWindow.from}-${j.timeWindow.to}）` : "";
+        const flags = [ j.claim ? "クレーム" : null, j.urgency >= 4 ? "緊急度高" : null ].filter(Boolean);
+        const f = flags.length ? `｜${flags.join("・")}` : "";
+        return `${i+1}. ${j.id} ${j.name}（${j.area}）${tw} ${f}`.trim();
+      });
+
+      const c = (answers.constraints||[]);
+      const cText = c.length ? c.join(" / ") : "なし";
+
+      const note =
+        key === "松" ? "緊急・クレームを先に処理し、炎上/再訪のリスクを抑える並びです。"
+      : key === "梅" ? "移動距離と時間枠のブレを抑え、定時・制約順守を優先した並びです。"
+      : "優先と効率のバランスを取り、現実運用で破綻しにくい並びです。";
+
+      return [
+        `先頭案件：${ordered[0].id}（${ordered[0].area}）`,
+        `目安移動：合計 ${round1(totalDist)}km / 約${moveMin}分`,
+        `目安総時間：作業${ordered.reduce((s,x)=>s+x.durationMin,0)}分 + 移動${moveMin}分 ≒ ${totalMin}分`,
+        `制約：${cText}`,
+        note,
+        "上位K件（優先順）：",
+        ...list
+      ];
+    }
+
+    function buildCopyText(ordered, key, answers, totalDist, moveMin, totalMin, tagline){
+      const lines = [];
+      lines.push(`【${key}案】${tagline}`);
+      lines.push(`担当：${answers.person}｜拠点：${answers.base}｜件数：${answers.count}｜優先：${answers.priority}`);
+      lines.push(`目安：移動 ${round1(totalDist)}km / ${moveMin}分｜総時間 ≒ ${totalMin}分`);
+      const c = (answers.constraints||[]);
+      lines.push(`制約：${c.length ? c.join(" / ") : "なし"}`);
+      lines.push("");
+      lines.push("上位順（K件）:");
+      ordered.slice(0, Math.min(ordered.length, 6)).forEach((j,i)=>{
+        const tw = j.timeWindow ? `（${j.timeWindow.from}-${j.timeWindow.to}）` : "";
+        const flags = [j.claim ? "クレーム" : null, j.urgency>=4 ? "緊急" : null].filter(Boolean);
+        const f = flags.length ? `｜${flags.join("・")}` : "";
+        lines.push(`${i+1}. ${j.id} ${j.name}（${j.area}）${tw} ${f}`.trim());
+      });
+      return lines.join("\n");
+    }
+
+    function round1(n){ return Math.round(n*10)/10; }
+    function clamp(n,min,max){ return Math.max(min, Math.min(max,n)); }
+
+    // -----------------------------
+    // Render plans
+    // -----------------------------
+    function renderPlans(plans, recommendedKey){
+      outputGrid.innerHTML = "";
+      plans.forEach(p=>{
+        const el = document.createElement("div");
+        el.className = "plan" + (p.key === recommendedKey ? " recommended" : "");
+        el.innerHTML = `
+          <div class="badge">${p.key === recommendedKey ? "おすすめ" : "候補"}</div>
+          <div class="planHeader">
+            <div>
+              <p class="name">${escapeHtml(p.key)}案 <span class="tag">${escapeHtml(p.tagline)}</span></p>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+                先頭：<b>${escapeHtml(p.head)}</b>
+              </div>
+            </div>
+          </div>
+          <div class="planBody">
+            <div class="kv">
+              <div class="mini">
+                <div class="k">目安移動</div>
+                <div class="v">${escapeHtml(p.totalDistKm)} km / ${escapeHtml(p.moveMin)} 分</div>
+              </div>
+              <div class="mini">
+                <div class="k">目安総時間</div>
+                <div class="v">約 ${escapeHtml(p.totalMin)} 分</div>
+              </div>
+            </div>
+          </div>
+          <details>
+            <summary>
+              <span>詳細（上位K件・理由）</span>
+              <span class="summaryRight">
+                <button class="btn small" data-copy="${escapeAttr(p.copyText)}">コピー</button>
+                <span class="chev" aria-hidden="true"></span>
+              </span>
+            </summary>
+            <ul class="bullets">
+              ${p.bulletList.map(x=> `<li>${escapeHtml(x)}</li>`).join("")}
+            </ul>
+            <div class="copyRow">
+              <button class="btn small" data-copy="${escapeAttr(p.copyText)}">この案をコピー</button>
+              <button class="btn small" data-setrec="${escapeHtml(p.key)}">おすすめに指定</button>
+              <button class="btn small" data-showmap="${escapeHtml(p.key)}">地図で表示</button>
+            </div>
+          </details>
+        `;
+        outputGrid.appendChild(el);
+      });
+
+      outputGrid.querySelectorAll("[data-copy]").forEach(btn=>{
+        btn.addEventListener("click", (e)=>{
+          e.preventDefault(); e.stopPropagation();
+          const text = btn.getAttribute("data-copy") || "";
+          copyToClipboard(text);
+        });
+      });
+
+      outputGrid.querySelectorAll("[data-setrec]").forEach(btn=>{
+        btn.addEventListener("click", (e)=>{
+          e.preventDefault(); e.stopPropagation();
+          const key = btn.getAttribute("data-setrec");
+          if(!key || !state.lastPlans) return;
+
+          state.recommendedKey = key;
+          state.recommendedText = `おすすめ：${key}案（手動指定）`;
+          renderSummary();
+          renderPlans(state.lastPlans, key);
+
+          footerTitle.textContent = `おすすめ：${key}案`;
+          footerSub.textContent = "「おすすめをコピー」で提案資料へ貼り付けできます";
+          showToast("おすすめを変更しました");
+
+          // map: show chosen as recommended
+          const plan = state.lastPlans.find(p=> p.key === key);
+          if(plan) renderMapForPlan(plan);
+        });
+      });
+
+      outputGrid.querySelectorAll("[data-showmap]").forEach(btn=>{
+        btn.addEventListener("click", (e)=>{
+          e.preventDefault(); e.stopPropagation();
+          const key = btn.getAttribute("data-showmap");
+          if(!key || !state.lastPlans) return;
+          const plan = state.lastPlans.find(p=> p.key === key);
+          if(plan){
+            renderMapForPlan(plan);
+            showToast("地図を切替しました");
+          }
+        });
+      });
+    }
+
+    function escapeAttr(s){
+      return String(s)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;")
+        .replaceAll("\n","&#10;");
+    }
+
+    async function copyToClipboard(text){
+      try{
+        await navigator.clipboard.writeText(text);
+        showToast("コピーしました");
+      }catch(err){
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("コピーしました");
+      }
+    }
+
+    // -----------------------------
+    // SpeechRecognition
+    // -----------------------------
+    function initSpeech(){
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR){
+        btnMic.disabled = true;
+        btnMic.title = "このブラウザは音声入力に未対応です（Chrome推奨）";
+        speechHint.style.display = "none";
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = "ja-JP";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      recognition.onstart = ()=>{
+        isListening = true;
+        btnMic.textContent = "🎙️ 収録中…";
+        btnMic.style.borderColor = "rgba(37,99,235,.45)";
+        btnMic.style.boxShadow = "0 0 0 4px rgba(37,99,235,.10)";
+        speechHint.style.display = "inline-flex";
+        speechHint.textContent = "音声入力：話してください";
+      };
+      recognition.onerror = ()=>{
+        stopSpeechUI();
+        showToast("音声入力が中断されました");
+      };
+      recognition.onend = ()=>{ stopSpeechUI(); };
+      recognition.onresult = (event)=>{
+        let finalText = "";
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++){
+          const res = event.results[i];
+          if(res.isFinal) finalText += res[0].transcript;
+          else interim += res[0].transcript;
+        }
+        if(interim) input.value = (input.value ? input.value + " " : "") + interim;
+        if(finalText) input.value = (input.value ? input.value + " " : "") + finalText;
+      };
+
+      btnMic.addEventListener("click", ()=>{
+        if(!recognition) return;
+        if(isListening){ recognition.stop(); return; }
+        try{ recognition.start(); }catch(e){}
+      });
+    }
+
+    function stopSpeechUI(){
+      isListening = false;
+      btnMic.textContent = "🎙️ 音声";
+      btnMic.style.borderColor = "";
+      btnMic.style.boxShadow = "";
+      speechHint.style.display = "none";
+      speechHint.textContent = "";
+    }
+
+    // -----------------------------
+    // Events
+    // -----------------------------
+    btnSend.addEventListener("click", ()=>{
+      const t = input.value;
+      input.value = "";
+      acceptUserText(t);
+    });
+
+    input.addEventListener("keydown", (e)=>{
+      if(e.key === "Enter" && !e.shiftKey){
+        e.preventDefault();
+        btnSend.click();
+      }
+    });
+
+    btnReset.addEventListener("click", ()=>{
+      start();
+      showToast("リセットしました");
+    });
+
+    document.querySelectorAll("[data-ex]").forEach(b=>{
+      b.addEventListener("click", ()=>{
+        input.value = b.getAttribute("data-ex") || "";
+        input.focus();
+      });
+    });
+
+    btnGenerateRight.addEventListener("click", generatePlans);
+    btnGenerateFooter.addEventListener("click", generatePlans);
+
+    btnFillAll.addEventListener("click", ()=>{
+      state.answers.person = "山田（整備1）";
+      state.answers.base = "横浜";
+      state.answers.count = "8";
+      state.answers.priority = "緊急対応優先";
+      state.answers.constraints = ["残業なし", "指定時間あり（10:30-12:00）"];
+      state.step = STEPS.length;
+
+      state.generated = false;
+      state.recommendedKey = null;
+      state.recommendedText = "";
+      state.lastPlans = null;
+
+      outputGrid.innerHTML = "";
+      enableMapButtons(false);
+      mapStatus.textContent = "まだ出力がありません。先に「出力する」を押してください。";
+      if(state.mapReady) clearMap();
+
+      renderSummary();
+      updateReadyUI();
+
+      addMsg("me", "（自動入力）担当：山田 / 拠点：横浜 / 件数：8 / 優先：緊急対応優先 / 制約：残業なし・指定時間あり");
+      addMsg("ai", "OK。条件が揃いました。出力できます（地図にも表示します）。");
+      showToast("自動入力しました");
+    });
+
+    btnCopyRec.addEventListener("click", async ()=>{
+      if(!state.generated || !state.recommendedKey){
+        showToast("おすすめがまだありません");
+        return;
+      }
+      const a = structuredAnswers();
+      const text =
+`【おすすめ】${state.recommendedKey}案
+担当：${a.person}｜拠点：${a.base}｜件数：${a.count}
+優先：${a.priority}
+制約：${(a.constraints||[]).length ? a.constraints.join(" / ") : "なし"}`;
+      await copyToClipboard(text);
+    });
+
+    // Map buttons
+    btnShowRec.addEventListener("click", ()=>{
+      if(!state.lastPlans || !state.recommendedKey) return;
+      const p = state.lastPlans.find(x=> x.key === state.recommendedKey);
+      if(p) renderMapForPlan(p);
+    });
+    btnShowMatsu.addEventListener("click", ()=>{
+      if(!state.lastPlans) return;
+      const p = state.lastPlans.find(x=> x.key === "松");
+      if(p) renderMapForPlan(p);
+    });
+    btnShowTake.addEventListener("click", ()=>{
+      if(!state.lastPlans) return;
+      const p = state.lastPlans.find(x=> x.key === "竹");
+      if(p) renderMapForPlan(p);
+    });
+    btnShowUme.addEventListener("click", ()=>{
+      if(!state.lastPlans) return;
+      const p = state.lastPlans.find(x=> x.key === "梅");
+      if(p) renderMapForPlan(p);
+    });
+
+    // Prevent summary button clicks from toggling details unintentionally
+    document.addEventListener("click", (e)=>{
+      const t = e.target;
+      if(t && t.matches && t.matches("details summary button")){
+        e.preventDefault();
+      }
+    }, true);
+
+    // initial
+    initSpeech();
+    start();
+
+    // Init map early (so it is instantly visible)
+    initMapOnce();
+
+    // Keep UI fresh
+    setInterval(()=>{ renderSummary(); updateReadyUI(); }, 1200);
+  </script>
+</body>
+</html>
